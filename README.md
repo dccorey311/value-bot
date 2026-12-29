@@ -15,10 +15,15 @@ simulated portfolio and backtests.
 
 ## Web app
 
-- Type a ticker and press **Add**. Press **x** to remove a company, with a few seconds to undo.
-- Companies are sorted by how close they are to counting as underpriced. Click one for its full report.
-- Everything is checked again about every 6 hours, or when you press **Check all now**.
-- It starts with the companies in `config.toml`. After that, only you change the list.
+- **Watchlist:** type a ticker and press **Add**. Press **x** to remove a company, with a few seconds to undo. Click a name for
+  its full report. Companies that meet the growth rules come first. Prices refresh every hour.
+- **Find growth stocks:** searches every US company on Nasdaq and the NYSE once a day for small and mid-size ones with fast,
+  profitable sales growth. The rules are under `[growth]` in `config.toml`.
+
+**Growth score.** Seven tests worth two points each: sales growth last year, over three years and in the latest quarter, profit
+margin, cash left over after investment and stock pay, few new shares, and price. A missing figure earns nothing. It is separate
+from the fair value estimate, which can't value many young or uneven companies. **The growth rules have not been backtested**, and
+the list is a starting point for research, not a set of recommendations.
 
 ### Run it in Portainer
 
@@ -29,7 +34,7 @@ GitHub builds the image on every push to `main`, because Portainer on TrueNAS ca
 
    | Name | Value |
    |---|---|
-   | `SEC_CONTACT` | Your name and email. Sent only to sec.gov. Without it, only the tickers in `valuebot/known_ciks.json` can be added |
+   | `SEC_CONTACT` | Recommended. Your name and email, sent only to sec.gov, which asks for it and may refuse requests without it |
    | `TIINGO_API_KEY` | Your free key from tiingo.com. Without it there are no prices |
    | `VALUEBOT_PORT` | Optional. The default is `8090` |
 
@@ -43,8 +48,9 @@ To update, open the stack and choose **Pull and redeploy**. The watchlist is kep
 **There is no login.** Anyone who can open the page can edit the watchlist. Keep it on your home network, or put Cloudflare
 Access in front of it before using it through a tunnel.
 
-Tiingo's free plan limits requests per hour and per day. Each company uses about one per check. When the limit is reached, the
-app uses saved prices up to a week old and tries again within an hour. New companies wait until then.
+Tiingo's free plan allows 50 requests an hour. One request refreshes every price, and each company needs one more when you add it
+and about one a week after that. If the limit is reached, companies stay visible and prices fill in within the hour. Don't run a
+second copy with the same key, because both count toward the limit.
 
 ### Run it on this PC
 
@@ -75,7 +81,7 @@ Then open `.env` in a text editor and fill in what you want to use:
 
 | Setting | What it adds | Without it |
 |---|---|---|
-| `SEC_CONTACT` | Any US ticker, and `summarize`. Your name and email, sent only to sec.gov, which asks for it | Only the tickers in `valuebot/known_ciks.json` |
+| `SEC_CONTACT` | `summarize`, and reliable access. Your name and email, sent only to sec.gov, which asks for it | Usually works, but the SEC may refuse |
 | `TIINGO_API_KEY` | Automatic prices, past price ratios, the portfolio and backtests. Free key from tiingo.com | Use `--price`, or import CSV files |
 | Claude access | `summarize` only. Billed by usage | Everything else works |
 

@@ -9,6 +9,7 @@ from flask import Flask, abort, g, jsonify, request
 
 from .cli import App
 from .config import DATA, load_config, load_env
+from .growth import Finder
 from .store import Store
 from .watchlist import Checker, Watchlist, clean_ticker
 from .web import DataError
@@ -24,11 +25,13 @@ def create_app(db_path: Path, cfg=None, make_web=None, background: bool = True) 
         return App(cfg, store, make_web(store) if make_web else None)
 
     first = Store(db_path)
-    Watchlist(first, cfg["universe"]["tickers"])
+    Watchlist(first).retry_errors()  # an update may have fixed them
     first.db.close()
     checker = flask.extensions["checker"] = Checker(engine)
+    finder = flask.extensions["finder"] = Finder(engine)
     if background:
         checker.start()
+        finder.start()
 
     def app() -> App:
         if "engine" not in g:
@@ -74,8 +77,7 @@ def create_app(db_path: Path, cfg=None, make_web=None, background: bool = True) 
 
     @flask.get("/api/watchlist")
     def listing():
-        return jsonify(items=watch().items(), any_ticker=bool(os.environ.get("SEC_CONTACT", "").strip()),
-                       prices=bool(os.environ.get("TIINGO_API_KEY")))
+        return jsonify(items=watch().items(), prices=bool(os.environ.get("TIINGO_API_KEY")))
 
     @flask.post("/api/watchlist")
     def add():
@@ -86,6 +88,14 @@ def create_app(db_path: Path, cfg=None, make_web=None, background: bool = True) 
             raise DataError(f"{ticker} is already on your watchlist.")
         checker.wake.set()
         return jsonify(ticker=ticker), 201
+
+    @flask.get("/api/growth")
+    def growth():
+        return jsonify({**(app().store.get_state("growth") or {}), "busy": finder.busy, "watching": watch().tickers()})
+
+    @flask.delete("/api/watchlist")
+    def clear():
+        return jsonify(removed=watch().clear())
 
     @flask.delete("/api/watchlist/<ticker>")
     def remove(ticker: str):
@@ -104,7 +114,7 @@ def create_app(db_path: Path, cfg=None, make_web=None, background: bool = True) 
         page = watch().report(clean_ticker(ticker))
         if page is None:
             abort(404)
-        return page.replace("<body>", '<body><p><a href="/">&larr; Watchlist</a></p>', 1)
+        return page.replace("<body>", '<body><p><a href="/">&larr; Back to the app</a></p>', 1)
 
     return flask
 

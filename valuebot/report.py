@@ -11,17 +11,17 @@ from .multiples import Multiples
 from .valuation import YEARS, sensitivity
 
 CSS = """
-:root{color-scheme:light dark;--line:#8884;--soft:#8881;--accent:#2f6f6a}
-@media(prefers-color-scheme:dark){:root{--accent:#7cc4bd}}
-body{font:16px/1.55 system-ui,sans-serif;max-width:920px;margin:2rem auto;padding:0 1rem}
-h1{margin:0;line-height:1.2}h2{margin:2.2rem 0 .5rem}.sub{opacity:.75;margin:.2rem 0 1.2rem}
-.top{border:1px solid var(--line);border-left:6px solid var(--accent);border-radius:6px;padding:1rem 1.25rem}
-.verdict{font-size:1.6rem;font-weight:700}.wide{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
-th,td{text-align:right;padding:.35rem .6rem;border-bottom:1px solid var(--line);white-space:nowrap}
+:root{color-scheme:dark;--line:#1d212b;--soft:#1a1f29;--accent:#4fd1c5}
+body{font:15px/1.55 "Segoe UI","Helvetica Neue",Helvetica,Roboto,sans-serif;max-width:920px;margin:1.5rem auto;padding:0 10px;background:#040506;color:#ebebeb}
+h1{margin:0;line-height:1.2;font-size:24px;font-weight:400}h2{margin:2rem 0 .5rem;font-size:20px;font-weight:400;color:#b3bbcc}
+.sub{color:#999;margin:.2rem 0 1.2rem}
+.top{background:#101318;border:1px solid var(--line);border-top-color:var(--accent);border-radius:4px;padding:1rem 1.25rem}
+.verdict{font-size:1.5rem;font-weight:600}.wide{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;background:#101318}
+th,td{text-align:right;padding:.4rem .6rem;border-bottom:1px solid var(--line);white-space:nowrap}
 th:first-child,td:first-child,.text td,.text th{text-align:left}.text td{white-space:normal}
-th{font-size:.85rem}.now{background:var(--soft);font-weight:700}.note{font-size:.9rem;opacity:.85}
-.warn{border:1px solid #c77d1a;border-radius:6px;padding:.75rem 1rem;margin:1rem 0}a{color:var(--accent)}
+th{font-size:12px;font-weight:400;color:#999;background:#14181f}.now{background:var(--soft);font-weight:700}.note{font-size:13px;color:#999}
+.warn{border:1px solid #c77d1a;border-radius:4px;padding:.75rem 1rem;margin:1rem 0}a,summary{color:#8592ad}
 """
 DISCLAIMER = ("Research output from fixed rules, not advice, and not Warren Buffett's opinion. "
               "Fair value is an estimate that can be wrong.")

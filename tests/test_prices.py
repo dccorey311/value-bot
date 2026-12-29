@@ -126,3 +126,33 @@ def test_import_merges_with_stored_range_only_when_it_connects(monkeypatch):
     p.save("X", [Bar(later, 10)], later, later, "csv")
     assert have() == ("2025-03-03", "2025-03-10")  # three weeks are missing
     assert len(p.bars("X", MON, later)) == 5
+
+
+# --- latest prices for many companies at once ---------------------------------
+def quoting(monkeypatch, rows):
+    monkeypatch.setenv("TIINGO_API_KEY", "k")
+    store, asked = Store(":memory:"), []
+    web = Web(store)
+    monkeypatch.setattr(web, "_download", lambda url, headers: asked.append(url) or json.dumps(rows).encode())
+    return Prices(store, web), asked
+
+
+def test_one_request_refreshes_every_price(monkeypatch):
+    p, asked = quoting(monkeypatch, [{"ticker": "KO", "timestamp": "2025-03-07T21:00:00Z", "tngoLast": 10.5},
+                                     {"ticker": "BRK-B", "timestamp": "2025-03-07T21:00:00Z", "tngoLast": None}])
+    p.refresh_quotes(["ko", "BRK.B"])
+    assert len(asked) == 1 and asked[0].endswith("?tickers=BRK-B,KO")
+    assert p.quote("KO") == Bar(FRI, 10.5) and p.quote("BRK-B") is None
+
+
+def test_quote_is_used_only_when_it_cannot_be_a_split(monkeypatch):
+    p, _ = quoting(monkeypatch, [])
+    p.downloads = False
+    p.save("X", [Bar(WED, 100)], WED, WED, "csv")
+    put = lambda price, day: p.store.db.execute("REPLACE INTO quotes VALUES('X',?,?)", (day.isoformat(), price))
+    put(104, FRI)
+    assert p.latest("X", FRI, 7) == Bar(FRI, 104)
+    put(50, FRI)  # could be a 2-for-1 split, so the last known close is used until the history arrives
+    assert p.latest("X", FRI, 7).close == 100
+    put(104, MON)  # older than the close
+    assert p.latest("X", FRI, 7).day == WED

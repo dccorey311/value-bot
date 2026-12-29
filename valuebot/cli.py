@@ -39,7 +39,7 @@ class App:
         if price is None:
             try:
                 bar = self.prices.latest(t, self.today, self.cfg["data"]["max_price_age_days"])
-                price, day, source = bar.close, bar.day, "closing price"
+                price, day, source = bar.close, bar.day, "latest price"
             except DataError:
                 pass  # value it anyway; the verdict will say "No price"
         a = analyze(t, self.web.company(cik), self.web.facts(cik), self.treasury(self.today), self.today, self.cfg,

@@ -38,6 +38,9 @@ def _trading_possible(start: date, end: date) -> bool:
     return any((start + timedelta(days=i)).weekday() < 5 for i in range((end - start).days + 1))
 
 
+SPLIT_SUSPECT = 0.15  # a quote this far from the last close may be a split, so the daily history decides
+
+
 class Prices:
     def __init__(self, store: Store, web: Web):
         self.store, self.web = store, web
@@ -54,11 +57,40 @@ class Prices:
         return [Bar(date.fromisoformat(d), c, v, s) for d, c, v, s in rows]
 
     def latest(self, ticker: str, asof: date, max_age_days: int) -> Bar:
-        bars = self.bars(ticker, asof - timedelta(days=max_age_days), asof)
+        oldest = asof - timedelta(days=max_age_days)
+        bars = self.bars(ticker, oldest, asof)
+        quote = self.quote(ticker)
+        if bars and quote and bars[-1].day < quote.day <= asof and self.plausible(quote, bars[-1]):
+            return quote
         if not bars:
             hint = "" if os.environ.get("TIINGO_API_KEY") else " Set TIINGO_API_KEY in .env, import a CSV, or pass --price."
             raise DataError(f"No price for {ticker} in the last {max_age_days} days.{hint}")
         return bars[-1]
+
+    @staticmethod
+    def plausible(quote: Bar, close: Bar) -> bool:
+        return abs(quote.close / close.close - 1) <= SPLIT_SUSPECT
+
+    def quote(self, ticker: str) -> Bar | None:
+        row = self.store.db.execute("SELECT day, price FROM quotes WHERE ticker=?", (ticker.upper(),)).fetchone()
+        return Bar(date.fromisoformat(row[0]), row[1]) if row else None
+
+    def last_close(self, ticker: str) -> Bar | None:
+        row = self.store.db.execute("SELECT date, close FROM prices WHERE ticker=? ORDER BY date DESC LIMIT 1",
+                                    (ticker.upper(),)).fetchone()
+        return Bar(date.fromisoformat(row[0]), row[1]) if row else None
+
+    def refresh_quotes(self, tickers: list[str]) -> None:
+        """Latest price of many companies in a single request."""
+        if not tickers or not self.downloads or not os.environ.get("TIINGO_API_KEY"):
+            return
+        names = ",".join(sorted({t.upper().replace(".", "-") for t in tickers}))
+        body = self.web.get(f"https://api.tiingo.com/iex/?tickers={names}", 0.25,
+                            {"Authorization": f"Token {os.environ['TIINGO_API_KEY']}"})
+        rows = [(x["ticker"].upper(), x["timestamp"][:10], float(x["tngoLast"])) for x in json.loads(body)
+                if x.get("tngoLast") and x.get("timestamp")]
+        with self.store.db as db:
+            db.executemany("REPLACE INTO quotes VALUES(?,?,?)", rows)
 
     def split_since(self, ticker: str, after: date, asof: date) -> float:
         factor = 1.0

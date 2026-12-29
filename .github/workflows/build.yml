@@ -27,6 +27,7 @@ jobs:
           docker run -d --name app -p 8090:8090 -v data:/data "$IMAGE:latest"
           curl --fail --silent --show-error --retry 15 --retry-delay 1 --retry-all-errors http://localhost:8090/health
           curl --fail --silent --show-error http://localhost:8090/ | grep -q "Add a company"
+          for t in AAPL KO; do curl --fail --silent --show-error --json "{\"ticker\": \"$t\"}" http://localhost:8090/api/watchlist; done
           curl --fail --silent --show-error -X DELETE http://localhost:8090/api/watchlist/KO
           docker restart app
           curl --fail --silent --show-error --retry 15 --retry-delay 1 --retry-all-errors http://localhost:8090/api/watchlist > list.json

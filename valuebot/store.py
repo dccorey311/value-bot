@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS cache(url TEXT PRIMARY KEY, fetched REAL, body BLOB);
 CREATE TABLE IF NOT EXISTS prices(ticker TEXT, date TEXT, close REAL, dividend REAL, split REAL,
   source TEXT, PRIMARY KEY(ticker, date));
 CREATE TABLE IF NOT EXISTS price_ranges(ticker TEXT PRIMARY KEY, start TEXT, end TEXT);
+CREATE TABLE IF NOT EXISTS quotes(ticker TEXT PRIMARY KEY, day TEXT, price REAL);
 CREATE TABLE IF NOT EXISTS labels(ticker TEXT, period TEXT, concept TEXT, label TEXT, accession TEXT,
   PRIMARY KEY(ticker, period, concept));
 CREATE TABLE IF NOT EXISTS state(key TEXT PRIMARY KEY, value TEXT);
@@ -25,7 +26,7 @@ CREATE TABLE IF NOT EXISTS ai_spend(id INTEGER PRIMARY KEY, month TEXT, ticker T
 
 class Store:
     def __init__(self, path: Path | str):
-        self.db = sqlite3.connect(path)
+        self.db = sqlite3.connect(path, timeout=20)
         self.db.executescript(SCHEMA)
 
     def cached(self, url: str, max_age_hours: float | None) -> bytes | None:

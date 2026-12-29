@@ -3,41 +3,56 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Watchlist</title>
+<meta name="theme-color" content="#14181f">
+<title>Value Bot</title>
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/style.css">
 <script src="/static/app.js" defer></script>
 </head>
 <body>
-<header>
-  <h1>Watchlist</h1>
-  <form id="add">
-    <label for="ticker">Add a company</label>
-    <input id="ticker" name="ticker" placeholder="Ticker, like KO" maxlength="9" required
-           autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="add-error">
-    <button type="submit">Add</button>
-  </form>
-</header>
-<p id="add-error" class="error" role="alert" hidden></p>
-<div id="setup"></div>
-<main>
-  <div class="bar">
-    <p id="status" role="status">Loading…</p>
-    <button id="recheck" class="quiet" type="button">Check all now</button>
+<header class="nav">
+  <div class="inner">
+    <a class="logo" href="#watchlist" aria-label="Value Bot"><img src="/static/icon.svg" alt="" width="28" height="28"></a>
+    <nav aria-label="Main">
+      <a href="#watchlist" data-view="watchlist">Watchlist</a>
+      <a href="#find" data-view="find">Find growth stocks</a>
+    </nav>
+    <form id="add">
+      <label class="sr" for="ticker">Add a company by ticker</label>
+      <input id="ticker" name="ticker" placeholder="Add ticker, like ELF" maxlength="9" required
+             autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="add-error">
+      <button type="submit">Add</button>
+    </form>
   </div>
-  <table id="list" hidden>
-    <thead><tr>
-      <th scope="col">Company</th><th scope="col">Verdict</th><th scope="col" class="num">Price</th>
-      <th scope="col" class="num">Underpriced at</th><th scope="col">Estimated value per share</th>
-      <th scope="col"><span class="sr">Remove</span></th>
-    </tr></thead>
-    <tbody></tbody>
-  </table>
-  <p id="empty" hidden>Your watchlist is empty. Type a ticker above to add a company.</p>
-  <p class="key" id="key" hidden><span class="swatch"></span> low to high estimate
-    <span class="tick"></span> middle <span class="dot"></span> today's price</p>
-</main>
-<footer>Research output from fixed rules, not advice, and not Warren Buffett's opinion. Estimates can be wrong. This app places no trades.</footer>
+</header>
+<div class="sub"><div class="inner">
+  <span id="status" role="status">Loading…</span>
+  <span class="tools">
+    <button id="recheck" type="button">Check all now</button>
+    <button id="clear" type="button">Clear watchlist</button>
+  </span>
+</div></div>
+<div class="inner body">
+  <p id="add-error" class="notice bad" role="alert" hidden></p>
+  <div id="notices"></div>
+  <h1 id="title">Watchlist</h1>
+  <div class="columns">
+    <main>
+      <section id="hero" class="hero">
+        <p class="gradient">SMALLER COMPANIES, GROWING FAST</p>
+        <a class="cta" href="#find"><span>FIND GROWTH STOCKS</span></a>
+      </section>
+      <div id="sizes" class="sizes" role="group" aria-label="Company size" hidden>
+        <button type="button" data-size="all" aria-pressed="true">All sizes</button>
+        <button type="button" data-size="small" aria-pressed="false">Small, under $2B</button>
+        <button type="button" data-size="mid" aria-pressed="false">Mid, $2B to $10B</button>
+      </div>
+      <div id="list"></div>
+    </main>
+    <aside id="side"></aside>
+  </div>
+</div>
+<footer><div class="inner">Research output from fixed rules, not advice, and not Warren Buffett's opinion. Figures can be wrong or out of date. This app places no trades.</div></footer>
 <div id="toast" role="status" hidden><span></span><button type="button">Undo</button></div>
 </body>
 </html>

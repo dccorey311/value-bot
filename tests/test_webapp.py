@@ -54,6 +54,7 @@ def site(tmp_path, monkeypatch):
     from valuebot.prices import Prices
     Prices(store, None).save("TEST", [Bar(ASOF, 5.0)], ASOF, ASOF, "csv")
     site = app.test_client()
+    site.post("/api/watchlist", json={"ticker": "TEST"})
     site.check, site.db, site.path, site.cfg = checker.work, store.db, db, cfg
     yield site
     store.db.close()
@@ -79,10 +80,15 @@ def test_add_check_open_and_remove(site):
     assert site.delete("/api/watchlist/TEST").status_code == 404
 
 
-def test_removed_defaults_stay_removed_after_a_restart(site):
+def test_removed_companies_stay_removed_after_a_restart(site):
     site.delete("/api/watchlist/TEST")
     again = create_app(site.path, site.cfg, FakeWeb, background=False).test_client()
     assert again.get("/api/watchlist").json["items"] == []
+
+
+def test_clearing_can_be_undone(site):
+    site.post("/api/watchlist", json={"ticker": "ABC"})
+    assert site.delete("/api/watchlist").json == {"removed": ["TEST", "ABC"]} and listing(site) == {}
 
 
 @pytest.mark.parametrize("body", [{"ticker": "NOPE"}, {"ticker": "TEST"}, {"ticker": ""}, {"ticker": "../etc"}, {"ticker": 5}, []])
@@ -106,7 +112,7 @@ def test_failed_check_keeps_the_last_result_and_is_retried(site):
     assert item["result"]["verdict"] == "Underpriced" and "503" in item["error"] and not item["checking"]
     watch = wl.Watchlist(Store(site.path))
     assert watch.next_due(time.time()) is None
-    assert watch.next_due(time.time() + wl.RETRY_SECONDS + 60) == "TEST"
+    assert watch.next_due(time.time() + wl.REFRESH_SECONDS + 60) == "TEST"
     watch.store.db.close()
 
 
@@ -123,7 +129,8 @@ def test_failing_quality_has_no_underpriced_price():
     from types import SimpleNamespace as NS
     case = lambda v: NS(value=v)
     a = NS(name="X", verdict="Fairly priced", reason="", price=1.0, price_date=ASOF, confidence="Low",
-           quality=NS(share=0.5, passed=False), value=NS(low=case(1), mid=case(2), high=case(3)))
+           quality=NS(share=0.5, passed=False), implied_growth=None,
+           value=NS(low=case(1), mid=case(2), high=case(3), growth_history={}))
     assert wl.summarize(a, CFG)["buy_below"] is None
 
 
@@ -131,7 +138,7 @@ def test_key_is_never_sent_to_the_page(site, monkeypatch):
     monkeypatch.setenv("TIINGO_API_KEY", "secret-key")
     monkeypatch.setenv("SEC_CONTACT", "Jane jane@example.com")
     r = site.get("/api/watchlist")
-    assert r.json["prices"] is True and r.json["any_ticker"] is True
+    assert r.json["prices"] is True
     assert "secret-key" not in r.text and "jane" not in r.text
 
 
@@ -153,7 +160,19 @@ def limited(site, monkeypatch):
         raise LimitReached("limit")
     monkeypatch.setenv("TIINGO_API_KEY", "k")
     monkeypatch.setattr(Prices, "_download", refuse)
+    monkeypatch.setattr(Prices, "refresh_quotes", lambda self, tickers: None)
     return asked
+
+
+def test_nothing_more_is_asked_once_the_bulk_price_request_is_refused(site, limited, monkeypatch):
+    from valuebot.prices import Prices
+
+    def refuse(self, tickers):
+        raise LimitReached("limit")
+    monkeypatch.setattr(Prices, "refresh_quotes", refuse)
+    site.post("/api/watchlist", json={"ticker": "ABC"})
+    site.check()
+    assert limited == [] and all(i["result"]["mid"] for i in listing(site).values())
 
 
 def test_price_limit_uses_recent_saved_prices_and_stops_asking(site, limited):
@@ -164,14 +183,17 @@ def test_price_limit_uses_recent_saved_prices_and_stops_asking(site, limited):
     site.post("/api/watchlist", json={"ticker": "ABC"})
     site.check()
     items = listing(site)
-    assert items["TEST"]["result"]["price"] == 5 and "last saved price" in items["TEST"]["error"]
-    assert items["ABC"]["result"] is None and "Waiting for prices" in items["ABC"]["error"]
-    assert len(limited) == 1
+    assert items["TEST"]["result"]["price"] == 5 and items["TEST"]["error"] is None
+    assert items["ABC"]["result"]["verdict"] == "No price" and items["ABC"]["result"]["mid"] and items["ABC"]["error"] == wl.WAITING
+    assert limited == ["ABC"]
 
 
-def test_price_limit_never_values_with_splits_unknown(site, limited):
-    site.check()  # only one day of prices is stored, so a split since the last filing could be missed
-    assert listing(site)["TEST"]["result"] is None
+def test_price_limit_warns_when_a_split_could_be_missed(site, limited):
+    site.check()  # only one day of prices is stored
+    item = listing(site)["TEST"]
+    assert item["result"] and "split" in item["error"]
+    create_app(site.path, site.cfg, FakeWeb, background=False)  # restarting tries again at once
+    assert listing(site)["TEST"]["checking"]
 
 
 def test_limit_reply_is_not_retried(monkeypatch):

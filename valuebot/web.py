@@ -5,6 +5,7 @@ import csv
 import io
 import json
 import os
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -25,8 +26,10 @@ class LimitReached(DataError):
 
 
 class Web:
+    _sec_turn, _last_sec = threading.Lock(), 0.0  # shared, so background threads together stay under the SEC's limit
+
     def __init__(self, store: Store, cache_hours: float = 24):
-        self.store, self.cache_hours, self._last_sec = store, cache_hours, 0.0
+        self.store, self.cache_hours = store, cache_hours
 
     def get(self, url: str, max_age_hours: float | None = -1, headers: dict | None = None) -> bytes:
         age = self.cache_hours if max_age_hours == -1 else max_age_hours
@@ -43,8 +46,9 @@ class Web:
         agent = f"valuebot/0.1 {contact}" if is_sec and contact else "valuebot/0.1"
         for attempt in range(3):
             if is_sec:
-                time.sleep(max(0.0, self._last_sec + SEC_GAP_SECONDS - time.monotonic()))
-                self._last_sec = time.monotonic()
+                with Web._sec_turn:
+                    time.sleep(max(0.0, Web._last_sec + SEC_GAP_SECONDS - time.monotonic()))
+                    Web._last_sec = time.monotonic()
             try:
                 req = urllib.request.Request(url, headers={"User-Agent": agent, **headers})
                 with urllib.request.urlopen(req, timeout=60) as r:
@@ -71,8 +75,6 @@ class Web:
         known = json.loads(resources.files("valuebot").joinpath("known_ciks.json").read_text())
         if t in known:
             return known[t]
-        if not os.environ.get("SEC_CONTACT", "").strip():
-            raise DataError(f"{t} is not in the built-in list. Set SEC_CONTACT to look up any ticker.")
         rows = json.loads(self.get("https://www.sec.gov/files/company_tickers.json", 24 * 7))
         for row in rows.values():
             if row["ticker"].upper() == t:
@@ -81,6 +83,24 @@ class Web:
 
     def company(self, cik: int) -> dict:
         return json.loads(self.get(f"https://data.sec.gov/submissions/CIK{cik:010d}.json"))
+
+    def listed(self) -> dict[int, tuple[str, str]]:
+        """Ticker and exchange of each company's main listing, by SEC company number."""
+        rows = json.loads(self.get("https://www.sec.gov/files/company_tickers_exchange.json", 24 * 7))["data"]
+        out: dict[int, tuple[str, str]] = {}
+        for cik, _name, ticker, exchange in rows:
+            out.setdefault(int(cik), (ticker.upper(), exchange or ""))
+        return out
+
+    def frame(self, label: str, period: str, unit: str = "USD", book: str = "us-gaap") -> dict[int, float]:
+        """One figure for one period, for every company that reported it."""
+        try:
+            body = self.get(f"https://data.sec.gov/api/xbrl/frames/{book}/{label}/{unit}/{period}.json", 72)
+        except DataError as e:
+            if str(e).startswith("HTTP 404"):  # nobody has reported this period yet
+                return {}
+            raise
+        return {int(r["cik"]): float(r["val"]) for r in json.loads(body)["data"]}
 
     def facts(self, cik: int) -> dict:
         return json.loads(self.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"))
