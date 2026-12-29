@@ -1,0 +1,18 @@
+services:
+  value-bot:
+    image: ghcr.io/dccorey311/value-bot:latest
+    pull_policy: always
+    restart: unless-stopped
+    init: true
+    ports:
+      - "${VALUEBOT_PORT:-8090}:8090"
+    environment:
+      SEC_CONTACT: ${SEC_CONTACT:-}
+      TIINGO_API_KEY: ${TIINGO_API_KEY:-}
+    volumes:
+      - valuebot-data:/data
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  valuebot-data:

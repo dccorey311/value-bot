@@ -1,0 +1,24 @@
+[project]
+name = "valuebot"
+version = "0.1.0"
+description = "Buffett-style valuation research tool. Places no real trades."
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+ai = ["anthropic>=2,<3"]
+dev = ["pytest", "pytest-xdist"]
+
+[project.scripts]
+valuebot = "valuebot.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["valuebot"]
+package-data = { valuebot = ["*.json"] }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

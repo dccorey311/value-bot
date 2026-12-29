@@ -1,0 +1,5 @@
+*
+!config.toml
+!requirements-web.txt
+!valuebot
+**/__pycache__

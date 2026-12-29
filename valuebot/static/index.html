@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watchlist</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>Watchlist</h1>
+  <form id="add">
+    <label for="ticker">Add a company</label>
+    <input id="ticker" name="ticker" placeholder="Ticker, like KO" maxlength="9" required
+           autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="add-error">
+    <button type="submit">Add</button>
+  </form>
+</header>
+<p id="add-error" class="error" role="alert" hidden></p>
+<div id="setup"></div>
+<main>
+  <div class="bar">
+    <p id="status" role="status">Loading…</p>
+    <button id="recheck" class="quiet" type="button">Check all now</button>
+  </div>
+  <table id="list" hidden>
+    <thead><tr>
+      <th scope="col">Company</th><th scope="col">Verdict</th><th scope="col" class="num">Price</th>
+      <th scope="col" class="num">Underpriced at</th><th scope="col">Estimated value per share</th>
+      <th scope="col"><span class="sr">Remove</span></th>
+    </tr></thead>
+    <tbody></tbody>
+  </table>
+  <p id="empty" hidden>Your watchlist is empty. Type a ticker above to add a company.</p>
+  <p class="key" id="key" hidden><span class="swatch"></span> low to high estimate
+    <span class="tick"></span> middle <span class="dot"></span> today's price</p>
+</main>
+<footer>Research output from fixed rules, not advice, and not Warren Buffett's opinion. Estimates can be wrong. This app places no trades.</footer>
+<div id="toast" role="status" hidden><span></span><button type="button">Undo</button></div>
+</body>
+</html>

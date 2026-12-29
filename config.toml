@@ -1,0 +1,59 @@
+# Every threshold lives here. These are test settings, not recommendations.
+
+[data]
+years = 10                  # annual history used
+min_years = 7               # fewer than this: "outside scope"
+max_statement_age_days = 500 # newest annual report must be at least this recent
+max_price_age_days = 7
+cache_hours = 24
+
+[valuation]
+risk_premium = 0.045        # added to the 10-year Treasury yield
+min_discount_rate = 0.09
+rate_spread = 0.01          # low case adds this to the rate; high case subtracts it (never below the minimum)
+# treasury_yield = 0.05     # uncomment to override the official figure
+growth_floor = -0.08
+mid_growth_cap = 0.10
+high_growth_cap = 0.12
+terminal_growth_low = 0.015
+terminal_growth_mid = 0.020
+terminal_growth_high = 0.025 # must not exceed 0.025
+reinvestment_return_cap = 0.25 # best return assumed on newly invested money
+max_range_ratio = 1.5       # (high - low) / middle above this: "can't value"
+cyclical_margin_variation = 0.35
+
+[quality]
+pass_share = 0.67           # share of available points needed
+roic_good = 0.15
+roic_ok = 0.10
+debt_years_good = 3
+debt_years_ok = 5
+
+[verdict]
+underpriced = 0.30          # discount to the middle estimate
+possibly_underpriced = 0.10
+overpriced = 0.10           # premium to the middle estimate
+
+[portfolio]
+starting_cash = 10000
+min_holdings_target = 10
+max_holdings = 20
+max_position = 0.10
+max_sector = 0.30
+review_days = 85
+sell_above_high = 0.10      # sell when price is this far above the high estimate
+price_drop_review = 0.25
+trading_cost = 0.001        # 0.10% per trade, covering spread and slippage
+
+[ai]
+model = "claude-opus-5-6"
+input_price_per_million = 4.0
+output_price_per_million = 20.0
+max_output_tokens = 16000
+monthly_cap_usd = 5.0
+
+[universe]
+# Used by screen, watchlist, portfolio and backtest when no tickers are given.
+tickers = ["AAPL", "MSFT", "GOOGL", "KO", "PEP", "PG", "JNJ", "PFE", "WMT", "COST", "HD", "MCD", "SBUX", "NKE", "CAT", "LMT", "INTC", "NVDA", "CVX", "VZ"]
+market_benchmark = "SPY"
+value_benchmark = "VTV"
