@@ -112,7 +112,14 @@ class Web:
             url = ("https://home.treasury.gov/resource-center/data-chart-center/interest-rates/"
                    f"daily-treasury-rates.csv/{year}/all?type=daily_treasury_yield_curve"
                    f"&field_tdr_date_value={year}&page&_format=csv")
-            body = self.get(url, None if year < date.today().year else -1)
+            # Last year's file can still be missing its final days early in January, so it isn't kept for good until February.
+            settled = year < (date.today() - timedelta(days=31)).year
+            try:
+                body = self.get(url, None if settled else -1)
+            except DataError as e:
+                if year == asof.year and str(e).startswith("HTTP 404"):
+                    continue  # a new year's file appears after its first trading day
+                raise
             found = parse_treasury(body.decode("utf-8-sig"), asof)
             if found:
                 if (asof - found[0]) > timedelta(days=14):

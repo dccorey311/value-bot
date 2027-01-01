@@ -36,6 +36,7 @@ GitHub builds the image on every push to `main`, because Portainer on TrueNAS ca
    |---|---|
    | `SEC_CONTACT` | Recommended. Your name and email, sent only to sec.gov, which asks for it and may refuse requests without it |
    | `TIINGO_API_KEY` | Your free key from tiingo.com. Without it there are no prices |
+   | `ANTHROPIC_API_KEY` | Optional. A Claude key, so the Money dashboard can ask for briefs on watched companies. Billed by usage |
    | `VALUEBOT_PORT` | Optional. The default is `8090` |
 
 3. Press **Deploy the stack**, then open `http://<your server>:8090`.
@@ -47,6 +48,11 @@ To update, open the stack and choose **Pull and redeploy**. The watchlist is kep
 
 **There is no login.** Anyone who can open the page can edit the watchlist. Keep it on your home network, or put Cloudflare
 Access in front of it before using it through a tunnel.
+
+**Briefs** are Claude's summary of a watched company's last two annual reports. The Money dashboard asks for them through
+`/api/brief/<ticker>`. Long reports make them cost roughly $0.50 to $2 each. One is kept until the company files a new annual
+report, and `monthly_cap_usd` in `config.toml` stops new ones once the month's money is used. Because there is no login, anyone on
+your network could ask for one, so the cap is the most that can cost you through this app.
 
 Tiingo's free plan allows 50 requests an hour. One request refreshes every price, and each company needs one more when you add it
 and about one a week after that. If the limit is reached, companies stay visible and prices fill in within the hour. Don't run a
@@ -85,7 +91,7 @@ Then open `.env` in a text editor and fill in what you want to use:
 | `TIINGO_API_KEY` | Automatic prices, past price ratios, the portfolio and backtests. Free key from tiingo.com | Use `--price`, or import CSV files |
 | Claude access | `summarize` only. Billed by usage | Everything else works |
 
-For Claude: `.\.venv\Scripts\python -m pip install "anthropic>=2,<3"`, then `ant auth login` (or set `ANTHROPIC_API_KEY`;
+For Claude: `ant auth login` (or set `ANTHROPIC_API_KEY`;
 `ant` CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart).
 
 ## Commands

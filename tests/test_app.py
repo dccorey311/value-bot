@@ -110,6 +110,23 @@ def test_treasury_parsing_ignores_later_days():
     assert parse_treasury(text, date(2024, 12, 31)) is None
 
 
+def test_new_year_uses_last_years_treasury_file_until_the_new_one_exists(monkeypatch):
+    web = Web(Store(":memory:"))
+
+    def get(url, age=None):
+        if "/2027/" in url:
+            raise DataError("HTTP 404 from treasury")
+        return b'Date,"10 Yr"\n12/31/2026,4.50\n'
+    monkeypatch.setattr(web, "get", get)
+    assert web.treasury_10y(date(2027, 1, 1)) == (date(2026, 12, 31), pytest.approx(0.045))
+
+    def down(url, age=None):
+        raise DataError("HTTP 503 from treasury")
+    monkeypatch.setattr(web, "get", down)
+    with pytest.raises(DataError, match="503"):
+        web.treasury_10y(date(2027, 1, 1))
+
+
 def test_price_key_stays_out_of_urls_and_storage(monkeypatch):
     monkeypatch.setenv("TIINGO_API_KEY", "secret-key")
     store, seen = Store(":memory:"), []

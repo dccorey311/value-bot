@@ -1,6 +1,7 @@
 """The web app: editing the watchlist, background checks and what survives a failure."""
 import json
 import time
+from types import SimpleNamespace as NS
 
 import pytest
 from helpers import ASOF, CFG, COMPANY, TREASURY, Filings
@@ -126,7 +127,6 @@ def test_one_crash_does_not_stop_the_others(site, monkeypatch):
 
 
 def test_failing_quality_has_no_underpriced_price():
-    from types import SimpleNamespace as NS
     case = lambda v: NS(value=v)
     a = NS(name="X", verdict="Fairly priced", reason="", price=1.0, price_date=ASOF, confidence="Low",
            quality=NS(share=0.5, passed=False), implied_growth=None,
@@ -210,3 +210,61 @@ def test_limit_reply_is_not_retried(monkeypatch):
     with pytest.raises(LimitReached):
         Web(Store(":memory:")).get("https://api.tiingo.com/tiingo/daily/KO/prices")
     assert len(tries) == 1
+
+
+# --- briefs written by Claude -----------------------------------------------
+COMPANY_10K = {"cik": "1", "filings": {"recent": {"form": ["8-K", "10-K"], "filingDate": ["2026-03-01", "2026-02-20"],
+                                                 "accessionNumber": ["0-0-1", "0-0-2"], "primaryDocument": ["a.htm", "b.htm"]}}}
+
+
+@pytest.fixture
+def writer(site, monkeypatch):
+    from test_app import GOOD, REPORTS, FakeClaude
+    from valuebot import briefs
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setattr(FakeWeb, "company", lambda self, cik: COMPANY_10K)
+    monkeypatch.setattr(briefs, "annual_reports", lambda web, company: [("2026-02-20", REPORTS[0][1])])
+    w = site.application.extensions["writer"]
+    w.client = FakeClaude([GOOD])
+    monkeypatch.setattr(briefs.threading, "Thread", lambda target, args, **k: NS(start=lambda: target(*args)))
+    return w
+
+
+def test_brief_is_written_once_per_annual_report(site, writer):
+    assert site.get("/api/brief/TEST").json["brief"] is None
+    for _ in range(2):
+        assert site.post("/api/brief/TEST", json={}).status_code == 202
+    s = site.get("/api/brief/TEST").json
+    assert s["brief"]["points"] and not s["writing"] and s["error"] is None and s["cap"] == site.cfg["ai"]["monthly_cap_usd"]
+    assert len(writer.client.calls) == 1 and s["spent"] > 0
+
+
+def test_brief_needs_a_watched_company_and_a_key(site, writer, monkeypatch):
+    assert site.post("/api/brief/ABC", json={}).status_code == 400
+    assert site.post("/api/brief/TEST").status_code == 415
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    assert "ANTHROPIC_API_KEY" in site.post("/api/brief/TEST", json={}).json["error"]
+    assert not site.get("/api/brief/TEST").json["ready"] and not writer.client.calls
+
+
+def test_brief_problem_is_explained_and_can_be_retried(site, writer, monkeypatch):
+    from valuebot import briefs
+    good = briefs.summarize
+    monkeypatch.setattr(briefs, "summarize", lambda *a: 1 / 0)
+    site.post("/api/brief/TEST", json={})
+    s = site.get("/api/brief/TEST").json
+    assert "unexpected" in s["error"] and not s["writing"] and s["brief"] is None
+    monkeypatch.setattr(briefs, "summarize", good)
+    site.post("/api/brief/TEST", json={})
+    s = site.get("/api/brief/TEST").json
+    assert s["error"] is None and s["brief"]
+
+
+def test_claude_errors_say_what_to_do():
+    anthropic = pytest.importorskip("anthropic")
+    import httpx2
+    from valuebot.briefs import explain
+    make = lambda kind, code, text="x": kind(text, response=httpx2.Response(code, request=httpx2.Request("POST", "https://x")), body=None)
+    assert "ANTHROPIC_API_KEY" in explain(make(anthropic.AuthenticationError, 401))
+    assert "out of credit" in explain(make(anthropic.BadRequestError, 400, "Your credit balance is too low"))
+    assert "busy" in explain(make(anthropic.RateLimitError, 429))

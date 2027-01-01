@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import logging
 import os
+from datetime import date
 from pathlib import Path
 
 from flask import Flask, abort, g, jsonify, request
 
+from .briefs import Writer
 from .cli import App
 from .config import DATA, load_config, load_env
 from .growth import Finder
@@ -29,6 +31,7 @@ def create_app(db_path: Path, cfg=None, make_web=None, background: bool = True) 
     first.db.close()
     checker = flask.extensions["checker"] = Checker(engine)
     finder = flask.extensions["finder"] = Finder(engine)
+    writer = flask.extensions["writer"] = Writer(engine)
     if background:
         checker.start()
         finder.start()
@@ -107,6 +110,21 @@ def create_app(db_path: Path, cfg=None, make_web=None, background: bool = True) 
     def recheck():
         watch().recheck_all()
         checker.wake.set()
+        return "", 202
+
+    def watched(ticker: str) -> str:
+        t = clean_ticker(ticker)
+        if t not in watch().tickers():
+            raise DataError(f"Add {t} to the watchlist first.")
+        return t
+
+    @flask.get("/api/brief/<ticker>")
+    def brief(ticker: str):
+        return jsonify(writer.status(app(), watched(ticker), date.today().strftime("%Y-%m")))
+
+    @flask.post("/api/brief/<ticker>")
+    def write_brief(ticker: str):
+        writer.start(watched(ticker))
         return "", 202
 
     @flask.get("/company/<ticker>")

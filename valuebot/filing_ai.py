@@ -76,6 +76,12 @@ def verified(points: list[dict], reports: dict[str, str]) -> tuple[list[dict], i
     return good, len(points) - len(good)
 
 
+def newest_report(company: dict) -> str | None:
+    """When the latest annual report was filed."""
+    recent = company["filings"]["recent"]
+    return next((filed for form, filed in zip(recent["form"], recent["filingDate"]) if form == "10-K"), None)
+
+
 def annual_reports(web: Web, company: dict) -> list[tuple[str, str]]:
     recent = company["filings"]["recent"]
     found = []
